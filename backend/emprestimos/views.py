@@ -1,3 +1,23 @@
-from django.shortcuts import render
+from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from .models import Emprestimo
+from .serializers import EmprestimoSerializer
 
-# Create your views here.
+
+class EmprestimoViewSet(viewsets.ModelViewSet):
+    queryset = Emprestimo.objects.select_related('leitor', 'livro').all()
+    serializer_class = EmprestimoSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        status_param = self.request.query_params.get('status')
+        if status_param:
+            queryset = queryset.filter(status=status_param.upper())
+        return queryset
+
+    @action(detail=False, methods=['get'])
+    def ativos(self, _request):
+        ativos = self.get_queryset().filter(status='EMPRESTADO')
+        serializer = self.get_serializer(ativos, many=True)
+        return Response(serializer.data)
